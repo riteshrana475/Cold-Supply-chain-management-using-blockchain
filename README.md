@@ -2,11 +2,17 @@
 
 This project implements a supply chain monitoring system using Ethereum (local Ganache), Node.js, Python, and a simple Frontend.
 
-## Prerequisites
+## Quick Start (Recommended: Docker)
+The easiest way to run the entire system is using Docker Compose. This starts Ganache, the Backend, the Frontend, and the IoT Simulator all at once.
 
-1.  **Node.js**: Installed.
-2.  **Python**: Installed (with `requests` library: `pip install requests`).
-3.  **Ganache**: Installed and running (GUI or CLI).
+1. **Install Docker Desktop**.
+2. **Run the following command** in the project root:
+   ```bash
+   docker compose up --build
+   ```
+3. **Open the Dashboard**: Visit `http://localhost:8080/standalone.html` in your browser.
+
+---
 
 ## Project Structure
 
