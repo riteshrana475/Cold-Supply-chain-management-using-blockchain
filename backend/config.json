@@ -1,0 +1,112 @@
+{
+  "contractAddress": "0xe78A0F7E598Cc8b0Bb87894B0F60dD2a88d6a8Ab",
+  "abi": [
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": false,
+          "internalType": "string",
+          "name": "loc",
+          "type": "string"
+        }
+      ],
+      "name": "LocationUpdated",
+      "type": "event",
+      "signature": "0xdb6cff65287c5dccc0d31ed5fdabffd31ff758bafb419c6cc5664f12cfc82933"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "temp",
+          "type": "uint256"
+        },
+        {
+          "indexed": false,
+          "internalType": "bool",
+          "name": "alert",
+          "type": "bool"
+        }
+      ],
+      "name": "TempUpdated",
+      "type": "event",
+      "signature": "0x55570674beffc69fab3a866bd086b1c1ed36ba36dd1757d853574cf4780d6c2e"
+    },
+    {
+      "inputs": [],
+      "name": "alert",
+      "outputs": [
+        {
+          "internalType": "bool",
+          "name": "",
+          "type": "bool"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function",
+      "constant": true,
+      "signature": "0x76d66fdb"
+    },
+    {
+      "inputs": [],
+      "name": "lastLocation",
+      "outputs": [
+        {
+          "internalType": "string",
+          "name": "",
+          "type": "string"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function",
+      "constant": true,
+      "signature": "0xd2250375"
+    },
+    {
+      "inputs": [],
+      "name": "temperature",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function",
+      "constant": true,
+      "signature": "0xadccea12"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "string",
+          "name": "_loc",
+          "type": "string"
+        }
+      ],
+      "name": "updateLocation",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function",
+      "signature": "0x932354c1"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "_temp",
+          "type": "uint256"
+        }
+      ],
+      "name": "updateTemp",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function",
+      "signature": "0x11aeb96d"
+    }
+  ]
+}

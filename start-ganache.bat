@@ -1,0 +1,3 @@
+@echo off
+echo Starting Ganache on port 7545...
+node node_modules\ganache\dist\node\cli.js --port 7545 --networkId 5777 --deterministic

@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ColdChain — Supply Chain Monitor</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #060c14;
+      --bg2: #0d1620;
+      --panel: #0f1c2a;
+      --border: #1a2d40;
+      --accent: #00d4ff;
+      --accent2: #00ff9f;
+      --warn: #ff4d6d;
+      --warn-soft: #ff6b8a;
+      --text: #e0eaf5;
+      --muted: #5a7a99;
+      --mono: 'Space Mono', monospace;
+      --sans: 'DM Sans', sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Grid background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .app { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 32px 24px; }
+
+    /* Header */
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 40px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .logo {
+      display: flex; align-items: center; gap: 12px;
+    }
+    .logo-icon {
+      width: 38px; height: 38px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+    }
+    .logo-text { font-family: var(--mono); font-size: 1.1rem; font-weight: 700; letter-spacing: 2px; }
+    .logo-sub { font-size: 0.7rem; color: var(--muted); letter-spacing: 3px; text-transform: uppercase; }
+
+    .header-right { display: flex; align-items: center; gap: 16px; }
+    .live-badge {
+      display: flex; align-items: center; gap: 6px;
+      padding: 6px 14px; border-radius: 20px;
+      border: 1px solid rgba(0,255,159,0.3);
+      background: rgba(0,255,159,0.06);
+      font-family: var(--mono); font-size: 0.72rem; letter-spacing: 1px;
+      color: var(--accent2);
+    }
+    .live-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--accent2);
+      box-shadow: 0 0 8px var(--accent2);
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%,100% { opacity:1; transform: scale(1); }
+      50% { opacity:0.5; transform: scale(0.85); }
+    }
+    .sim-badge {
+      font-family: var(--mono); font-size: 0.65rem; letter-spacing: 1px;
+      color: var(--muted); padding: 4px 10px;
+      border: 1px solid var(--border); border-radius: 12px;
+    }
+
+    /* Alert Banner */
+    #alert-banner {
+      display: none;
+      background: linear-gradient(90deg, rgba(255,77,109,0.15), rgba(255,77,109,0.05));
+      border: 1px solid rgba(255,77,109,0.5);
+      border-radius: 12px;
+      padding: 14px 20px;
+      margin-bottom: 28px;
+      display: flex; align-items: center; gap: 12px;
+      animation: alertPulse 1s ease-in-out infinite alternate;
+    }
+    #alert-banner.hidden { display: none !important; }
+    @keyframes alertPulse {
+      from { border-color: rgba(255,77,109,0.3); }
+      to   { border-color: rgba(255,77,109,0.9); }
+    }
+    .alert-icon { font-size: 1.4rem; }
+    .alert-text { font-family: var(--mono); font-size: 0.8rem; color: var(--warn-soft); letter-spacing: 1px; }
+
+    /* Main grid */
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      grid-template-rows: auto auto;
+      gap: 16px;
+    }
+
+    /* Panel base */
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      position: relative;
+      overflow: hidden;
+    }
+    .panel::after {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0; height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(0,212,255,0.2), transparent);
+    }
+    .panel-label {
+      font-family: var(--mono); font-size: 0.65rem;
+      letter-spacing: 2px; text-transform: uppercase;
+      color: var(--muted); margin-bottom: 14px;
+    }
+
+    /* Temperature — big panel */
+    .panel-temp {
+      grid-column: 1 / 2;
+      grid-row: 1 / 2;
+    }
+    .temp-value {
+      font-family: var(--mono); font-size: 4.5rem; font-weight: 700;
+      line-height: 1;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+      transition: color 0.4s;
+    }
+    .temp-value.danger {
+      background: linear-gradient(135deg, var(--warn), #ff9f4d);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .temp-unit { font-family: var(--mono); font-size: 1.2rem; color: var(--muted); margin-top: 4px; }
+    .temp-range {
+      margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border);
+      display: flex; gap: 20px;
+    }
+    .range-item { font-size: 0.8rem; color: var(--muted); }
+    .range-item span { display: block; font-family: var(--mono); font-size: 0.9rem; color: var(--text); }
+
+    /* Thermometer bar */
+    .thermo-wrap { margin-top: 18px; }
+    .thermo-bar {
+      height: 6px; border-radius: 3px;
+      background: var(--border);
+      position: relative; overflow: hidden;
+    }
+    .thermo-fill {
+      height: 100%; border-radius: 3px;
+      background: linear-gradient(90deg, var(--accent2), var(--accent));
+      transition: width 1s ease, background 0.4s;
+    }
+    .thermo-fill.danger {
+      background: linear-gradient(90deg, #ff9f4d, var(--warn));
+    }
+    .thermo-labels {
+      display: flex; justify-content: space-between;
+      font-family: var(--mono); font-size: 0.6rem; color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* Status panel */
+    .panel-status {
+      grid-column: 2 / 3;
+      grid-row: 1 / 2;
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .status-orb {
+      width: 64px; height: 64px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, var(--accent2), #00a06a);
+      box-shadow: 0 0 30px rgba(0,255,159,0.4);
+      margin-bottom: 12px;
+      transition: background 0.5s, box-shadow 0.5s;
+      flex-shrink: 0;
+    }
+    .status-orb.danger {
+      background: radial-gradient(circle at 35% 35%, var(--warn-soft), #a0002a);
+      box-shadow: 0 0 30px rgba(255,77,109,0.5);
+      animation: orbPulse 0.8s ease-in-out infinite alternate;
+    }
+    @keyframes orbPulse {
+      from { box-shadow: 0 0 20px rgba(255,77,109,0.3); }
+      to   { box-shadow: 0 0 50px rgba(255,77,109,0.8); }
+    }
+    .status-label {
+      font-family: var(--mono); font-size: 1.3rem; font-weight: 700;
+      color: var(--accent2); letter-spacing: 1px;
+      transition: color 0.4s;
+    }
+    .status-label.danger { color: var(--warn); }
+    .status-msg { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
+    .status-footer {
+      margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);
+      font-family: var(--mono); font-size: 0.68rem; color: var(--muted);
+    }
+    #anomaly-count { color: var(--warn); font-weight: 700; }
+
+    /* Blockchain panel */
+    .panel-chain {
+      grid-column: 3 / 4;
+      grid-row: 1 / 2;
+    }
+    .chain-hash {
+      font-family: var(--mono); font-size: 0.65rem;
+      color: var(--accent); letter-spacing: 0.5px;
+      word-break: break-all;
+      padding: 10px; border-radius: 8px;
+      background: rgba(0,212,255,0.04);
+      border: 1px solid rgba(0,212,255,0.1);
+      margin-bottom: 10px;
+    }
+    .chain-meta { font-size: 0.75rem; color: var(--muted); margin-bottom: 4px; }
+    .chain-meta b { color: var(--text); font-weight: 500; }
+    .chain-blocks {
+      display: flex; gap: 6px; margin-top: 14px; flex-wrap: wrap;
+    }
+    .block {
+      width: 24px; height: 24px; border-radius: 4px;
+      background: rgba(0,212,255,0.08);
+      border: 1px solid rgba(0,212,255,0.15);
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--mono); font-size: 0.5rem; color: var(--accent);
+      opacity: 0.4; transition: opacity 0.3s, background 0.3s;
+    }
+    .block.active {
+      opacity: 1;
+      background: rgba(0,212,255,0.15);
+      border-color: rgba(0,212,255,0.4);
+      box-shadow: 0 0 8px rgba(0,212,255,0.2);
+    }
+
+    /* Journey panel — full width */
+    .panel-journey {
+      grid-column: 1 / 4;
+      grid-row: 2 / 3;
+    }
+    .journey-track {
+      display: flex; align-items: center;
+      gap: 0; margin-top: 8px;
+      overflow-x: auto; padding-bottom: 8px;
+    }
+    .journey-stop {
+      display: flex; flex-direction: column; align-items: center;
+      gap: 6px; flex: 1; min-width: 140px;
+    }
+    .stop-dot {
+      width: 14px; height: 14px; border-radius: 50%;
+      border: 2px solid var(--muted);
+      background: var(--bg);
+      position: relative; z-index: 1;
+      transition: border-color 0.4s, background 0.4s, box-shadow 0.4s;
+    }
+    .stop-dot.done { border-color: var(--accent2); background: var(--accent2); }
+    .stop-dot.current {
+      border-color: var(--accent); background: var(--bg);
+      box-shadow: 0 0 12px var(--accent);
+      animation: dotPulse 1.2s ease-in-out infinite;
+    }
+    @keyframes dotPulse {
+      0%,100% { box-shadow: 0 0 8px var(--accent); }
+      50% { box-shadow: 0 0 20px var(--accent); }
+    }
+    .stop-name { font-size: 0.72rem; color: var(--muted); text-align: center; transition: color 0.4s; }
+    .stop-name.done { color: var(--accent2); }
+    .stop-name.current { color: var(--accent); font-weight: 700; }
+    .stop-temp { font-family: var(--mono); font-size: 0.65rem; color: var(--muted); }
+    .journey-line {
+      flex: 1; height: 2px;
+      background: var(--border); min-width: 30px;
+      position: relative; top: -18px;
+      transition: background 0.4s;
+    }
+    .journey-line.done { background: var(--accent2); }
+
+    /* Log panel */
+    .panel-log {
+      grid-column: 1 / 4;
+      grid-row: 3 / 4;
+    }
+    .log-list {
+      max-height: 180px; overflow-y: auto;
+      font-family: var(--mono); font-size: 0.7rem;
+    }
+    .log-list::-webkit-scrollbar { width: 4px; }
+    .log-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+    .log-entry {
+      display: flex; gap: 12px; padding: 7px 0;
+      border-bottom: 1px solid rgba(26,45,64,0.5);
+      color: var(--muted);
+      animation: slideIn 0.3s ease;
+    }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(-8px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+    .log-time { color: var(--accent); flex-shrink: 0; width: 80px; }
+    .log-msg { flex: 1; }
+    .log-msg.warn { color: var(--warn-soft); }
+    .log-tag {
+      padding: 1px 7px; border-radius: 10px; font-size: 0.6rem;
+      background: rgba(0,212,255,0.08); color: var(--accent); flex-shrink: 0;
+    }
+    .log-tag.alert { background: rgba(255,77,109,0.12); color: var(--warn-soft); }
+
+    /* Stats bottom row */
+    .stats-row {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;
+      margin-top: 0;
+    }
+    .stat-card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 18px 20px;
+    }
+    .stat-label { font-family: var(--mono); font-size: 0.6rem; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; margin-bottom: 8px; }
+    .stat-value { font-family: var(--mono); font-size: 1.6rem; font-weight: 700; color: var(--text); }
+    .stat-unit { font-size: 0.75rem; color: var(--muted); margin-left: 2px; }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      .grid { grid-template-columns: 1fr 1fr; }
+      .panel-chain, .panel-journey, .panel-log { grid-column: 1 / 3; }
+      .panel-chain { grid-row: 2; }
+      .panel-journey { grid-row: 3; }
+      .panel-log { grid-row: 4; }
+      .stats-row { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Header -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">🧊</div>
+      <div>
+        <div class="logo-text">COLDCHAIN</div>
+        <div class="logo-sub">Blockchain Supply Monitor</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="sim-badge" id="sim-badge">BACKEND OFFLINE</div>
+      <div class="live-badge" id="conn-badge" style="display:none"><div class="live-dot"></div>CONNECTED</div>
+    </div>
+  </header>
+
+  <!-- Alert Banner -->
+  <div id="alert-banner" class="hidden">
+    <div class="alert-icon">⚠️</div>
+    <div class="alert-text">ANOMALY DETECTED — TEMPERATURE EXCEEDS THRESHOLD (30°C) — SPOILAGE RISK</div>
+  </div>
+
+  <!-- Connection Error Banner -->
+  <div id="connectionAlert" style="display:none; background:rgba(90,122,153,0.1); border:1px solid rgba(90,122,153,0.4); border-radius:12px; padding:14px 20px; margin-bottom:28px; align-items:center; gap:12px;">
+    <div style="font-size:1.4rem">🔌</div>
+    <div style="font-family:var(--mono); font-size:0.75rem; color:var(--muted)">
+      Cannot reach backend at <b style="color:var(--text)">http://localhost:3000</b> — ensure Ganache is running, contract is deployed, and <span style="color:var(--accent)">node backend/index.js</span> is started. Retrying every 2s…
+    </div>
+  </div>
+
+  <!-- Main Grid -->
+  <div class="grid" style="margin-bottom:16px">
+
+    <!-- Temperature -->
+    <div class="panel panel-temp">
+      <div class="panel-label">Temperature</div>
+      <div class="temp-value" id="temp-value">--</div>
+      <div class="temp-unit">degrees celsius</div>
+      <div class="thermo-wrap">
+        <div class="thermo-bar"><div class="thermo-fill" id="thermo-fill" style="width:0%"></div></div>
+        <div class="thermo-labels"><span>0°</span><span>15°</span><span>30°</span><span>45°</span></div>
+      </div>
+      <div class="temp-range">
+        <div class="range-item">Min today<span id="temp-min">--</span></div>
+        <div class="range-item">Max today<span id="temp-max">--</span></div>
+        <div class="range-item">Threshold<span style="color:var(--warn)">30°C</span></div>
+      </div>
+    </div>
+
+    <!-- Status -->
+    <div class="panel panel-status">
+      <div class="panel-label">System Status</div>
+      <div style="display:flex; align-items:center; gap:16px">
+        <div class="status-orb" id="status-orb"></div>
+        <div>
+          <div class="status-label" id="status-label">SAFE</div>
+          <div class="status-msg" id="status-msg">All conditions nominal</div>
+        </div>
+      </div>
+      <div class="status-footer">
+        Anomalies detected today: <span id="anomaly-count">0</span><br>
+        Last check: <span id="last-check" style="color:var(--text)">—</span>
+      </div>
+    </div>
+
+    <!-- Blockchain -->
+    <div class="panel panel-chain">
+      <div class="panel-label">Blockchain Ledger</div>
+      <div class="chain-meta">Latest block hash</div>
+      <div class="chain-hash" id="chain-hash">0x0000...0000</div>
+      <div class="chain-meta">Block: <b id="chain-block">0</b> &nbsp;|&nbsp; Txn: <b id="chain-txn">0</b></div>
+      <div class="chain-blocks" id="chain-blocks"></div>
+    </div>
+
+    <!-- Journey -->
+    <div class="panel panel-journey">
+      <div class="panel-label">Supply Chain Journey</div>
+      <div class="journey-track" id="journey-track"></div>
+    </div>
+
+    <!-- Log -->
+    <div class="panel panel-log">
+      <div class="panel-label">Event Log</div>
+      <div class="log-list" id="log-list"></div>
+    </div>
+
+  </div>
+
+  <!-- Stats Row -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-label">Total Readings</div>
+      <div class="stat-value"><span id="stat-readings">0</span></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Avg Temperature</div>
+      <div class="stat-value"><span id="stat-avg">--</span><span class="stat-unit">°C</span></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Uptime</div>
+      <div class="stat-value"><span id="stat-uptime">0</span><span class="stat-unit">s</span></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Chain Integrity</div>
+      <div class="stat-value" style="color:var(--accent2)">100<span class="stat-unit">%</span></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ─── Config ──────────────────────────────────────────────────────────────────
+const BACKEND_URL = 'http://localhost:3000';
+
+// Journey stages matched to sensor_sim.py locations
+const MOCK_JOURNEY = [
+  { loc: "Warehouse (Delhi)" },
+  { loc: "Transit (Highway NH48)" },
+  { loc: "Distribution (Jaipur)" },
+  { loc: "Transit (Highway NH48)" },
+  { loc: "Retail Store (Mumbai)" },
+];
+
+// ─── State ───────────────────────────────────────────────────────────────────
+let blockCount = 0, txnCount = 0;
+let anomalyCount = 0, totalReadings = 0, tempSum = 0;
+let tempMin = Infinity, tempMax = -Infinity;
+let startTime = Date.now();
+let lastTemp = null, lastLoc = null;
+let connected = false;
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+function fakeHash() {
+  return '0x' + Array.from({length:16}, () =>
+    Math.floor(Math.random() * 16).toString(16)).join('') + '...';
+}
+function nowStr() {
+  return new Date().toLocaleTimeString('en-IN', {hour12: false});
+}
+function locToStageIdx(loc) {
+  if (!loc) return -1;
+  const idx = MOCK_JOURNEY.findIndex(s =>
+    loc.toLowerCase().includes(s.loc.split(' ')[0].toLowerCase())
+  );
+  return idx >= 0 ? idx : -1;
+}
+
+// ─── Connection status ────────────────────────────────────────────────────────
+function setConnected(ok) {
+  const badge = document.getElementById('conn-badge');
+  const simBadge = document.getElementById('sim-badge');
+  connected = ok;
+  if (ok) {
+    badge.style.display = 'flex';
+    simBadge.style.display = 'none';
+  } else {
+    badge.style.display = 'none';
+    simBadge.style.display = 'inline-block';
+  }
+  document.getElementById('connectionAlert').style.display = ok ? 'none' : 'flex';
+}
+
+// ─── UI Renderers ─────────────────────────────────────────────────────────────
+function buildJourney() {
+  const el = document.getElementById('journey-track');
+  el.innerHTML = '';
+  MOCK_JOURNEY.forEach((s, i) => {
+    const stop = document.createElement('div');
+    stop.className = 'journey-stop';
+    stop.id = `stop-${i}`;
+    stop.innerHTML = `
+      <div class="stop-dot" id="dot-${i}"></div>
+      <div class="stop-name" id="sname-${i}">${s.loc}</div>
+      <div class="stop-temp" id="stemp-${i}">—</div>
+    `;
+    el.appendChild(stop);
+    if (i < MOCK_JOURNEY.length - 1) {
+      const line = document.createElement('div');
+      line.className = 'journey-line';
+      line.id = `line-${i}`;
+      el.appendChild(line);
+    }
+  });
+}
+
+function updateJourney(loc, temp, isAlert) {
+  const stageIdx = locToStageIdx(loc);
+  MOCK_JOURNEY.forEach((_, i) => {
+    const dot = document.getElementById(`dot-${i}`);
+    const name = document.getElementById(`sname-${i}`);
+    const line = document.getElementById(`line-${i}`);
+    if (stageIdx < 0) {
+      dot.className = 'stop-dot'; name.className = 'stop-name';
+    } else {
+      dot.className = 'stop-dot' + (i < stageIdx ? ' done' : i === stageIdx ? ' current' : '');
+      name.className = 'stop-name' + (i < stageIdx ? ' done' : i === stageIdx ? ' current' : '');
+    }
+    if (i === stageIdx && isAlert) {
+      dot.style.borderColor = 'var(--warn)';
+      dot.style.boxShadow = '0 0 12px var(--warn)';
+    } else {
+      dot.style.borderColor = '';
+      dot.style.boxShadow = '';
+    }
+    if (line) line.className = 'journey-line' + (stageIdx >= 0 && i < stageIdx ? ' done' : '');
+  });
+  if (stageIdx >= 0 && temp !== null)
+    document.getElementById(`stemp-${stageIdx}`).textContent = `${temp}°C`;
+}
+
+function buildBlocks() {
+  const el = document.getElementById('chain-blocks');
+  el.innerHTML = '';
+  for (let i = 0; i < 12; i++) {
+    const b = document.createElement('div');
+    b.className = 'block'; b.id = `blk-${i}`; b.textContent = i + 1;
+    el.appendChild(b);
+  }
+}
+
+function updateBlockchain() {
+  blockCount++;
+  txnCount += Math.floor(Math.random() * 2) + 1;
+  const hash = fakeHash();
+  document.getElementById('chain-hash').textContent = hash;
+  document.getElementById('chain-block').textContent = blockCount;
+  document.getElementById('chain-txn').textContent = txnCount;
+  const idx = (blockCount - 1) % 12;
+  document.querySelectorAll('.block').forEach(b => b.classList.remove('active'));
+  document.getElementById(`blk-${idx}`).classList.add('active');
+}
+
+function addLog(msg, isAlert = false) {
+  const list = document.getElementById('log-list');
+  const entry = document.createElement('div');
+  entry.className = 'log-entry';
+  entry.innerHTML = `
+    <div class="log-time">${nowStr()}</div>
+    <div class="log-msg ${isAlert ? 'warn' : ''}">${msg}</div>
+    <div class="log-tag ${isAlert ? 'alert' : ''}">${isAlert ? 'ALERT' : 'INFO'}</div>
+  `;
+  list.prepend(entry);
+  while (list.children.length > 30) list.removeChild(list.lastChild);
+}
+
+function updateStats() {
+  document.getElementById('stat-readings').textContent = totalReadings;
+  document.getElementById('stat-avg').textContent = totalReadings
+    ? (tempSum / totalReadings).toFixed(1) : '--';
+  document.getElementById('stat-uptime').textContent =
+    Math.floor((Date.now() - startTime) / 1000);
+  document.getElementById('temp-min').textContent =
+    tempMin === Infinity ? '--' : tempMin + '°C';
+  document.getElementById('temp-max').textContent =
+    tempMax === -Infinity ? '--' : tempMax + '°C';
+  document.getElementById('anomaly-count').textContent = anomalyCount;
+  document.getElementById('last-check').textContent = nowStr();
+}
+
+function applyData(temp, loc, isAlert) {
+  const isNew = (temp !== lastTemp || loc !== lastLoc);
+  lastTemp = temp; lastLoc = loc;
+
+  // Rolling stats (only count new readings)
+  if (isNew) {
+    totalReadings++;
+    tempSum += temp;
+    if (temp < tempMin) tempMin = temp;
+    if (temp > tempMax) tempMax = temp;
+    if (isAlert) anomalyCount++;
+    updateBlockchain();
+    addLog(
+      isAlert
+        ? `ANOMALY @ ${loc} — Temp ${temp}°C exceeds safe limit`
+        : `Sensor reading OK @ ${loc} — Temp ${temp}°C`,
+      isAlert
+    );
+  }
+
+  // Temperature display
+  const tv = document.getElementById('temp-value');
+  const tf = document.getElementById('thermo-fill');
+  tv.textContent = temp;
+  tv.className = 'temp-value' + (isAlert ? ' danger' : '');
+  const pct = Math.min(Math.max((temp / 45) * 100, 0), 100);
+  tf.style.width = pct + '%';
+  tf.className = 'thermo-fill' + (isAlert ? ' danger' : '');
+
+  // Status orb
+  const orb = document.getElementById('status-orb');
+  const lbl = document.getElementById('status-label');
+  const msg = document.getElementById('status-msg');
+  if (isAlert) {
+    orb.className = 'status-orb danger';
+    lbl.className = 'status-label danger';
+    lbl.textContent = 'ALERT';
+    msg.textContent = `⚠️ Spoilage risk! Temp: ${temp}°C`;
+  } else {
+    orb.className = 'status-orb';
+    lbl.className = 'status-label';
+    lbl.textContent = 'SAFE';
+    msg.textContent = 'All conditions nominal';
+  }
+
+  // Alert banner
+  const banner = document.getElementById('alert-banner');
+  if (isAlert) banner.classList.remove('hidden');
+  else banner.classList.add('hidden');
+
+  // Journey + stats
+  updateJourney(loc, temp, isAlert);
+  updateStats();
+}
+
+// ─── Backend fetch (GET /latest) ─────────────────────────────────────────────
+async function fetchLatest() {
+  try {
+    const res = await fetch(`${BACKEND_URL}/latest`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+
+    setConnected(true);
+    applyData(Number(data.temperature), data.location || 'Unknown', !!data.alert);
+  } catch (err) {
+    setConnected(false);
+    document.getElementById('temp-value').textContent = '--';
+    document.getElementById('status-label').textContent = 'OFFLINE';
+    document.getElementById('status-msg').textContent = err.message;
+    document.getElementById('last-check').textContent = nowStr();
+    console.warn('Backend error:', err.message);
+  }
+}
+
+// ─── Init ────────────────────────────────────────────────────────────────────
+buildJourney();
+buildBlocks();
+
+// Uptime counter
+setInterval(() => {
+  document.getElementById('stat-uptime').textContent =
+    Math.floor((Date.now() - startTime) / 1000);
+}, 1000);
+
+// Poll backend every 2 seconds (matches original frontend)
+fetchLatest();
+setInterval(fetchLatest, 2000);
+</script>
+</body>
+</html>

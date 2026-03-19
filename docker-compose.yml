@@ -1,0 +1,49 @@
+version: '3.8'
+
+services:
+  ganache:
+    image: cold-supply-chain-management-using-blockchain-main-backend:latest
+    command: npx ganache -h 0.0.0.0 -p 7545
+    ports:
+      - "7545:7545"
+    networks:
+      - supplychain-network
+
+  backend:
+    build:
+      context: .
+      dockerfile: ./backend/Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - GANACHE_URL=http://ganache:7545
+    depends_on:
+      - ganache
+    networks:
+      - supplychain-network
+
+  iot:
+    build:
+      context: ./iot
+    environment:
+      - BACKEND_URL=http://backend:3000
+    depends_on:
+      - backend
+    networks:
+      - supplychain-network
+
+  frontend:
+    build:
+      context: .
+      dockerfile: ./frontend/Dockerfile
+    ports:
+      - "8080:80"
+    volumes:
+      - ./frontend:/usr/share/nginx/html
+      - ./standalone.html:/usr/share/nginx/html/standalone.html
+    networks:
+      - supplychain-network
+
+networks:
+  supplychain-network:
+    driver: bridge
